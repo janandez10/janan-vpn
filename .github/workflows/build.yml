@@ -5,6 +5,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -21,6 +22,17 @@ jobs:
       - name: Add Android permissions
         run: |
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Force compileSdk 36 for plugins
+        run: |
+          if [ -f android/build.gradle.kts ]; then
+            printf 'subprojects {\n    afterEvaluate {\n        extensions.findByName("android")?.withGroovyBuilder {\n            "compileSdkVersion"(36)\n        }\n    }\n}\n\n' > patch.txt
+            cat patch.txt android/build.gradle.kts > android/build.new
+            mv android/build.new android/build.gradle.kts
+          else
+            printf 'subprojects {\n    afterEvaluate { p ->\n        if (p.hasProperty("android")) {\n            p.android { compileSdkVersion 36 }\n        }\n    }\n}\n\n' > patch.txt
+            cat patch.txt android/build.gradle > android/build.new
+            mv android/build.new android/build.gradle
+          fi
       - name: Overlay native code
         run: |
           if [ -d native/android ]; then cp -r native/android/. android/; fi
@@ -35,6 +47,9 @@ jobs:
         run: |
           set -o pipefail
           flutter build apk --release 2>&1 | tee build.log
+      - name: Show build failure
+        if: failure()
+        run: grep -n -B3 -A12 -E "FAILURE:|What went wrong|^e: |Execution failed" build.log | head -90
       - name: Error summary
         if: always()
         run: |
