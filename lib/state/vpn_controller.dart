@@ -1,0 +1,375 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import '../models/models.dart';
+import '../services/link_parser.dart';
+import '../services/vpn_channel.dart';
+import 'settings_controller.dart';
+
+enum VpnStatus { disconnected, connecting, connected, disconnecting, error }
+
+class VpnController extends ChangeNotifier {
+  VpnController(this.settings);
+
+  final SettingsController settings;
+  final VpnChannel channel = VpnChannel();
+  StreamSubscription<Map<String, dynamic>>? _sub;
+  Timer? _autoStop;
+
+  VpnStatus status = VpnStatus.disconnected;
+  List<ServerConfig> servers = [];
+  List<NetworkProfile> profiles = [];
+  ServerConfig? selected;
+  NetworkProfile? profile;
+  bool useProfile = true;
+  double downKbps = 0;
+  double upKbps = 0;
+  int sessionDown = 0;
+  int sessionUp = 0;
+  String message = '';
+  String localIp = '-';
+  String configVersion = '1.0.63';
+  String? updateUrl;
+  String? updateVersion;
+  List<Map<String, String>> notices = [];
+  final List<double> downHistory = List<double>.filled(60, 0, growable: true);
+  final List<double> upHistory = List<double>.filled(60, 0, growable: true);
+  final List<String> logs = [];
+
+  Future<void> init() async {
+    servers = _decode(settings.str('servers'), ServerConfig.fromJson);
+    if (servers.isEmpty) servers = [_defaultServer()];
+    profiles = _decode(settings.str('profiles'), NetworkProfile.fromJson);
+    if (profiles.isEmpty) {
+      profiles = [NetworkProfile(id: 'ug-airtel', name: 'UG Airtel Activated', note: 'Working GCP Tunnel', flag: '🇺🇬')];
+    }
+    selected = servers.firstWhere((s) => s.id == settings.selectedServerId, orElse: () => servers.first);
+    profile = profiles.firstWhere((p) => p.id == settings.str('profile'), orElse: () => profiles.first);
+    useProfile = settings.getBool('useProfile', true);
+    configVersion = settings.str('configVersion', '1.0.63');
+    final rawNotices = settings.str('notices');
+    if (rawNotices.isNotEmpty) {
+      notices = (jsonDecode(rawNotices) as List).map((e) => Map<String, String>.from(e as Map)).toList();
+    }
+    _sub = channel.events.listen(_onEvent, onError: (_) {});
+    localIp = await _lookupIp();
+    if (settings.autoConnect) unawaited(start());
+  }
+
+  ServerConfig _defaultServer() => ServerConfig(
+        id: 'default',
+        name: 'UDP GLOBAL SERVER',
+        host: 'your.server.com',
+        port: 443,
+        protocol: Protocol.vless,
+        note: 'Stable | Fast | Universal',
+        flag: '🌍',
+        params: {
+          'id': '00000000-0000-0000-0000-000000000000',
+          'security': 'tls',
+          'type': 'ws',
+          'path': '/',
+        },
+      );
+
+  List<T> _decode<T>(String raw, T Function(Map<String, dynamic>) f) {
+    if (raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List).map((e) => f(Map<String, dynamic>.from(e as Map))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _onEvent(Map<String, dynamic> e) {
+    final s = e['state'] as String?;
+    if (s != null) {
+      final next = switch (s) {
+        'connected' => VpnStatus.connected,
+        'connecting' => VpnStatus.connecting,
+        'disconnecting' => VpnStatus.disconnecting,
+        'error' => VpnStatus.error,
+        _ => VpnStatus.disconnected,
+      };
+      if (next == VpnStatus.connected && status != VpnStatus.connected) _armAutoStop();
+      if (next == VpnStatus.disconnected && status != VpnStatus.disconnected) _onStopped();
+      status = next;
+    }
+    final m = e['message'] as String?;
+    if (m != null && m.isNotEmpty) {
+      message = m;
+      _log(m);
+    }
+    final ip = e['ip'] as String?;
+    if (ip != null) localIp = ip;
+    if (e['down'] != null) {
+      downKbps = (e['down'] as num) / 1024;
+      upKbps = ((e['up'] ?? 0) as num) / 1024;
+      sessionDown = (e['totalDown'] as num?)?.toInt() ?? sessionDown;
+      sessionUp = (e['totalUp'] as num?)?.toInt() ?? sessionUp;
+      _push(downHistory, downKbps);
+      _push(upHistory, upKbps);
+    }
+    notifyListeners();
+  }
+
+  void _push(List<double> list, double v) {
+    list.add(v);
+    if (list.length > 60) list.removeAt(0);
+  }
+
+  void _log(String m) {
+    final t = DateTime.now().toIso8601String().substring(11, 19);
+    logs.add('[$t] $m');
+    if (logs.length > 300) logs.removeAt(0);
+  }
+
+  void clearLogs() {
+    logs.clear();
+    notifyListeners();
+  }
+
+  void _armAutoStop() {
+    _autoStop?.cancel();
+    final minutes = settings.autoStopMinutes;
+    if (minutes > 0) _autoStop = Timer(Duration(minutes: minutes), stop);
+  }
+
+  Future<void> _onStopped() async {
+    _autoStop?.cancel();
+    await settings.setInt('lifeDown', settings.lifetimeDown + sessionDown);
+    await settings.setInt('lifeUp', settings.lifetimeUp + sessionUp);
+    downKbps = 0;
+    upKbps = 0;
+    localIp = await _lookupIp();
+    notifyListeners();
+  }
+
+  Future<String> _lookupIp() async {
+    try {
+      for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        if (i.name.startsWith('lo') || i.addresses.isEmpty) continue;
+        return i.addresses.first.address;
+      }
+    } catch (_) {}
+    return '-';
+  }
+
+  Map<String, dynamic> _outbound(ServerConfig s) {
+    final o = s.toOutbound();
+    final p = useProfile ? profile : null;
+    if (p == null) return o;
+    if (p.sni.isNotEmpty) {
+      final t = Map<String, dynamic>.from((o['tls'] as Map?) ?? {'enabled': true});
+      t['server_name'] = p.sni;
+      o['tls'] = t;
+    }
+    if (p.hostHeader.isNotEmpty && o['transport'] is Map) {
+      final t = Map<String, dynamic>.from(o['transport'] as Map);
+      t['headers'] = {'Host': p.hostHeader};
+      o['transport'] = t;
+    }
+    return o;
+  }
+
+  Map<String, dynamic> _request(ServerConfig s) => {
+        'title': s.name,
+        'serverHost': s.host,
+        'outbound': _outbound(s),
+        'mtu': settings.mtu,
+        'dns': {'doh': settings.dohEnabled, 'url': settings.dohUrl, 'forward': settings.forwardDns},
+        'forwardUdp': settings.forwardUdp,
+        'compression': settings.compression,
+        'wakelock': settings.wakelock,
+        'retry': settings.connectionRetry,
+        'killSwitch': settings.killSwitch,
+        'blockIpv6': settings.blockIpv6,
+        'fragment': settings.fragment,
+        'splitMode': settings.splitMode,
+        'splitApps': settings.splitApps,
+      };
+
+  Future<void> start() async {
+    final s = selected;
+    if (s == null) {
+      message = 'No server selected';
+      notifyListeners();
+      return;
+    }
+    sessionDown = 0;
+    sessionUp = 0;
+    status = VpnStatus.connecting;
+    notifyListeners();
+    try {
+      if (!await channel.prepare()) {
+        status = VpnStatus.disconnected;
+        message = 'VPN permission denied';
+        notifyListeners();
+        return;
+      }
+      await channel.start(_request(s));
+    } catch (e) {
+      status = VpnStatus.error;
+      message = '$e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> stop() async {
+    status = VpnStatus.disconnecting;
+    notifyListeners();
+    await channel.stop();
+    if (status == VpnStatus.disconnecting) {
+      status = VpnStatus.disconnected;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggle() async {
+    if (status == VpnStatus.connected || status == VpnStatus.connecting) {
+      await stop();
+    } else {
+      await start();
+    }
+  }
+
+  Future<void> select(ServerConfig s) async {
+    selected = s;
+    await settings.setStr('selected', s.id);
+    notifyListeners();
+    if (status == VpnStatus.connected) {
+      await stop();
+      await Future.delayed(const Duration(milliseconds: 600));
+      await start();
+    }
+  }
+
+  Future<void> setUseProfile(bool v) async {
+    useProfile = v;
+    await settings.setBool('useProfile', v);
+    notifyListeners();
+  }
+
+  Future<void> selectProfile(NetworkProfile p) async {
+    profile = p;
+    await settings.setStr('profile', p.id);
+    notifyListeners();
+  }
+
+  Future<void> addProfile(NetworkProfile p) async {
+    profiles.add(p);
+    await _persistProfiles();
+    notifyListeners();
+  }
+
+  Future<void> removeProfile(String id) async {
+    if (profiles.length <= 1) return;
+    profiles.removeWhere((p) => p.id == id);
+    if (profile?.id == id) profile = profiles.first;
+    await _persistProfiles();
+    notifyListeners();
+  }
+
+  Future<void> _persistProfiles() => settings.setStr('profiles', jsonEncode(profiles.map((e) => e.toJson()).toList()));
+  Future<void> _persistServers() => settings.setStr('servers', jsonEncode(servers.map((e) => e.toJson()).toList()));
+
+  Future<void> removeServer(String id) async {
+    if (servers.length <= 1) return;
+    servers.removeWhere((s) => s.id == id);
+    if (selected?.id == id) selected = servers.first;
+    await _persistServers();
+    notifyListeners();
+  }
+
+  Future<int> importText(String text) async {
+    final found = LinkParser.parseMany(text);
+    var added = 0;
+    for (final s in found) {
+      if (servers.any((e) => e.id == s.id)) continue;
+      servers.add(s);
+      added++;
+    }
+    if (added > 0) {
+      servers.removeWhere((s) => s.id == 'default');
+      selected ??= servers.first;
+      if (selected?.id == 'default') selected = servers.first;
+      await _persistServers();
+      notifyListeners();
+    }
+    return added;
+  }
+
+  Future<int> importSubscription(String url) async {
+    final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+    if (r.statusCode != 200) throw Exception('Subscription returned ${r.statusCode}');
+    return importText(r.body);
+  }
+
+  Future<int> importFile(String path) async {
+    final bytes = await File(path).readAsBytes();
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } catch (_) {
+      throw const FormatException('This file is locked or binary and cannot be read');
+    }
+    final n = await importText(text);
+    if (n == 0) throw const FormatException('No readable server links found in this file');
+    return n;
+  }
+
+  Future<void> pingAll() async {
+    await Future.wait(servers.map((s) async {
+      s.pingMs = await channel.ping(s.host, s.port);
+    }));
+    servers.sort((a, b) {
+      if (a.pingMs < 0 && b.pingMs < 0) return 0;
+      if (a.pingMs < 0) return 1;
+      if (b.pingMs < 0) return -1;
+      return a.pingMs.compareTo(b.pingMs);
+    });
+    notifyListeners();
+  }
+
+  Future<void> autoSelect() async {
+    await pingAll();
+    final best = servers.where((s) => s.pingMs > 0).firstOrNull;
+    if (best != null) await select(best);
+  }
+
+  Future<void> checkRemote() async {
+    final url = settings.remoteConfigUrl;
+    if (url.isEmpty) return;
+    try {
+      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) return;
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final v = j['configVersion'] as String?;
+      if (v != null && v != configVersion) {
+        configVersion = v;
+        await settings.setStr('configVersion', v);
+        final links = ((j['servers'] as List?) ?? []).cast<String>();
+        await importText(links.join('\n'));
+      }
+      notices = ((j['notices'] as List?) ?? [])
+          .map((e) => {'title': '${(e as Map)['title']}', 'body': '${e['body']}'})
+          .toList();
+      await settings.setStr('notices', jsonEncode(notices));
+      final u = j['update'] as Map<String, dynamic>?;
+      updateVersion = u?['version'] as String?;
+      updateUrl = u?['url'] as String?;
+      notifyListeners();
+    } catch (e) {
+      _log('Remote config failed: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _autoStop?.cancel();
+    super.dispose();
+  }
+}
