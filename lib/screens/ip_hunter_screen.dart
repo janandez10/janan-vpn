@@ -35,7 +35,10 @@ class _IpHunterScreenState extends State<IpHunterScreen> {
   }
 
   String _g(String a, [String? b]) {
-    final v = b == null ? _data?[a] : (_data?[a] as Map?)?[b];
+    dynamic v = _data?[a];
+    if (b != null) {
+      v = v is Map ? v[b] : null;
+    }
     return v == null ? '-' : '$v';
   }
 
@@ -52,13 +55,17 @@ class _IpHunterScreenState extends State<IpHunterScreen> {
       MapEntry('Timezone', _g('timezone', 'id')),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('IP HUNTER'), actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)]),
+      appBar: AppBar(
+        title: const Text('IP HUNTER'),
+        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
               : ListView(children: [
-                  for (final r in rows) ListTile(title: Text(r.key), trailing: Text(r.value, style: const TextStyle(fontSize: 16))),
+                  for (final r in rows)
+                    ListTile(title: Text(r.key), trailing: Text(r.value, style: const TextStyle(fontSize: 16))),
                 ]),
     );
   }
