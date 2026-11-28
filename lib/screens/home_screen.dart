@@ -104,11 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
                   child: Text(vpn.message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: Text('Config Version : ${vpn.configVersion}  |  Local IP : ${vpn.localIp}',
-                      style: const TextStyle(fontSize: 13)),
+                Padding(
+                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                   child: Text(
+                  'Config Version : ${vpn.configVersion}  |  Local IP : ${vpn.localIp}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
               SelectorTile(
