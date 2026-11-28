@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +23,19 @@ class MainActivity : FlutterActivity() {
     private val requestNotifications = 4712
     private var pendingPrepare: MethodChannel.Result? = null
     private var share: ProxyShare? = null
+    private var crashReport: List<String> = emptyList()
+    private var skipAutoStart = false
+    private var launchedAt = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(this)
+        if (!JananVpnService.running) {
+            crashReport = CrashLog.collect(this)
+            skipAutoStart = crashReport.isNotEmpty()
+        }
+        launchedAt = SystemClock.elapsedRealtime()
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +43,10 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "com.example.jananvpn/events").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                 VpnBridge.attach(events)
+                if (crashReport.isNotEmpty()) {
+                    for (line in crashReport) VpnBridge.emit(mapOf("message" to line.take(300)))
+                    crashReport = emptyList()
+                }
             }
 
             override fun onCancel(arguments: Any?) {
@@ -98,6 +117,18 @@ class MainActivity : FlutterActivity() {
         if (args == null) {
             result.error("bad_args", "Missing config", null)
             return
+        }
+        // If the last run crashed, block Auto Connect once so the app can't get stuck in a crash loop.
+        if (skipAutoStart) {
+            skipAutoStart = false
+            if (SystemClock.elapsedRealtime() - launchedAt < 8000) {
+                VpnBridge.emitState(
+                    "disconnected",
+                    "Auto-connect skipped because the app crashed last time. Check the log above, then tap START to try again."
+                )
+                result.success(null)
+                return
+            }
         }
         val json = JSONObject(args).toString()
         getSharedPreferences("janan_native", MODE_PRIVATE).edit().putString("last_request", json).apply()
