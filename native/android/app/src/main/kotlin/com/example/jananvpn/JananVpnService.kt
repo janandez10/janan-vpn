@@ -96,7 +96,7 @@ class JananVpnService : VpnService() {
 
     private fun connectLoop(req: VpnRequest, gen: Int) {
         if (!engine.available) {
-            fail("Core engine is not installed in this build yet")
+            fail("Core engine is not installed in this build yet" + (engine.unavailableReason?.let { " ($it)" } ?: ""))
             return
         }
         var attempt = 0

@@ -55,6 +55,7 @@ data class VpnRequest(
 
 interface CoreEngine {
     val available: Boolean
+    val unavailableReason: String? get() = null
     fun start(vpn: VpnService, request: VpnRequest, tun: ParcelFileDescriptor, onStopped: (String?) -> Unit)
     fun stop()
     fun totals(): LongArray?

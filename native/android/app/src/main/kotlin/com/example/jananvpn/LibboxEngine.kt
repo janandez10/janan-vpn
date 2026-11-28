@@ -37,11 +37,16 @@ class LibboxEngine : CoreEngine {
     @Volatile
     private var tailing = false
 
+    @Volatile
+    override var unavailableReason: String? = null
+        private set
+
     override val available: Boolean
         get() = try {
             Class.forName(PKG + "Libbox")
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            unavailableReason = "${e.javaClass.simpleName}: ${e.message}"
             false
         }
 

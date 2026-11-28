@@ -39,6 +39,8 @@ jobs:
           curl -fL --retry 4 --retry-delay 10 https://jitpack.io/com/github/singbox-android/libbox/1.13.14/libbox-1.13.14.aar -o android/app/libs/libbox.aar
           echo "d8ee7620047e4485199a9cf8db30e67d1497534117f1774a93c0696068b7b012  android/app/libs/libbox.aar" | sha256sum -c -
           unzip -l android/app/libs/libbox.aar | grep "jni/arm64-v8a/libbox.so"
+          unzip -p android/app/libs/libbox.aar classes.jar > /tmp/libbox-classes.jar
+          unzip -l /tmp/libbox-classes.jar | grep -iE "/Libbox.class|SetupOptions|CommandServer.class|PlatformInterface" || echo "Libbox classes not found"
       - name: Overlay native code
         run: |
           if [ -d native/android ]; then cp -r native/android/. android/; fi
