@@ -15,7 +15,7 @@ class StartButton extends StatelessWidget {
     final ring = connected ? cs.tertiary : const Color(0xFFF4B6B6);
     final core = connected ? const Color(0xFF0D7A4B) : const Color(0xFF1E2BD6);
     return GestureDetector(
-      onTap: status == VpnStatus.disconnecting ? null : onTap,
+      onTap: busy ? null : onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: 150,

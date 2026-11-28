@@ -25,14 +25,7 @@ class SpeedPanel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         CustomPaint(painter: _GraphPainter(downHistory, upHistory, cs.primary, Colors.amber, cs.primary.withAlpha(45))),
-        Center(
-          child: Image.asset(
-            'assets/images/logo.png',
-            height: 118,
-            color: cs.surface,
-            colorBlendMode: BlendMode.screen,
-          ),
-        ),
+        Center(child: Image.asset('assets/images/logo.png', height: 118)),
         Positioned(
           top: 8,
           left: 0,
