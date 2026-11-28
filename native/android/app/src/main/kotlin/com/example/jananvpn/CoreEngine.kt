@@ -73,5 +73,5 @@ class NoCoreEngine : CoreEngine {
 }
 
 object EngineFactory {
-    fun create(): CoreEngine = NoCoreEngine()
+    fun create(): CoreEngine = LibboxEngine()
 }
