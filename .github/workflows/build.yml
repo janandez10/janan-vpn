@@ -69,4 +69,14 @@ jobs:
         if: always()
         run: |
           echo '### Analyze errors' >> $GITHUB_STEP_SUMMARY
-          echo '
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -E "error •" analyze.log | head -40 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo '### Build errors' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -E "Error:|What went wrong" -A3 build.log | head -60 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: janan-vpn-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
