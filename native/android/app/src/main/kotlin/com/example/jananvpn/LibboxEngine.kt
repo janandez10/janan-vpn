@@ -14,6 +14,9 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 
 class LibboxEngine : CoreEngine {
@@ -260,11 +263,11 @@ class LibboxEngine : CoreEngine {
                 put(box, "setName", name)
                 put(box, "setIndex", iface.index)
                 put(box, "setMTU", iface.mtu)
-                put(box, "setDNSServer", iterator(stringIterator, link.dnsServers.mapNotNull { it.hostAddress }))
+                val dnsServers = link.dnsServers.mapNotNull { it.hostAddress?.substringBefore('%')?.ifEmpty { null } }
+                put(box, "setDNSServer", iterator(stringIterator, dnsServers))
                 put(box, "setType", interfaceType(caps))
-                val addresses = iface.interfaceAddresses.map {
-                    (it.address.hostAddress ?: "").substringBefore('%') + "/" + it.networkPrefixLength.toInt()
-                }
+                // sing-box crashes the whole app on one malformed address, so only pass valid ones.
+                val addresses = link.linkAddresses.mapNotNull { safePrefix(it.address, it.prefixLength) }.distinct()
                 put(box, "setAddresses", iterator(stringIterator, addresses))
                 put(box, "setFlags", flagsOf(iface))
                 put(box, "setMetered", !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
@@ -273,6 +276,24 @@ class LibboxEngine : CoreEngine {
             }
         }
         return iterator(Class.forName(PKG + "NetworkInterfaceIterator"), items)
+    }
+
+    private fun safePrefix(address: InetAddress?, length: Int): String? {
+        if (address == null) return null
+        val clean = try {
+            InetAddress.getByAddress(address.address)
+        } catch (_: Throwable) {
+            return null
+        }
+        val max = when (clean) {
+            is Inet4Address -> 32
+            is Inet6Address -> 128
+            else -> return null
+        }
+        if (length < 0 || length > max) return null
+        val host = clean.hostAddress?.substringBefore('%')
+        if (host.isNullOrEmpty()) return null
+        return "$host/$length"
     }
 
     private fun interfaceType(caps: NetworkCapabilities): Int = when {
