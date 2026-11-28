@@ -54,6 +54,7 @@ class JananVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(
