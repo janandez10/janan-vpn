@@ -47,33 +47,51 @@ class _HomeScreenState extends State<HomeScreen> {
     final server = vpn.selected;
     final profile = vpn.profile;
 
+    Widget roundButton(IconData icon, VoidCallback onTap) => Material(
+          color: cs.surface,
+          shape: const CircleBorder(),
+          child: IconButton(icon: Icon(icon, color: cs.primary), onPressed: onTap),
+        );
+
     return Scaffold(
       key: _scaffold,
       drawer: const AppDrawer(),
       body: SafeArea(
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: Row(children: [
-              IconButton(
-                icon: const Icon(Icons.menu_rounded, size: 30),
-                onPressed: () => _scaffold.currentState?.openDrawer(),
-              ),
+              roundButton(Icons.sort_rounded, () => _scaffold.currentState?.openDrawer()),
               Expanded(
                 child: Column(children: [
-                  Text('Janan VPN', style: TextStyle(color: cs.primary, fontSize: 28, fontWeight: FontWeight.w700)),
-                  Text('SECURE • PRIVATE • FAST',
-                      style: TextStyle(color: cs.primary.withAlpha(210), letterSpacing: 2, fontSize: 12)),
+                  Text('JANAN VPN',
+                      style: TextStyle(color: cs.primary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  const Text('SECURE • PRIVATE • FAST',
+                      style: TextStyle(letterSpacing: 2, fontSize: 11, fontWeight: FontWeight.w600)),
                 ]),
               ),
-              Stack(children: [
-                IconButton(
-                  icon: const Icon(Icons.notifications, size: 30),
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen())),
+              Badge(
+                isLabelVisible: vpn.notices.isNotEmpty,
+                smallSize: 9,
+                child: PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert, color: cs.primary),
+                  style: IconButton.styleFrom(backgroundColor: cs.surface),
+                  onSelected: (v) {
+                    if (v == 'notices') {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const NoticesScreen()));
+                    } else if (v == 'refresh') {
+                      vpn.checkRemote();
+                    } else if (v == 'ping') {
+                      vpn.pingAll();
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'notices', child: Text('Notifications')),
+                    PopupMenuItem(value: 'refresh', child: Text('Refresh servers')),
+                    PopupMenuItem(value: 'ping', child: Text('Ping all servers')),
+                  ],
                 ),
-                if (vpn.notices.isNotEmpty)
-                  Positioned(right: 10, top: 10, child: CircleAvatar(radius: 5, backgroundColor: cs.error)),
-              ]),
+              ),
             ]),
           ),
           Expanded(
@@ -85,12 +103,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 upHistory: vpn.upHistory,
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  Text('↓ ${fmtBytes(vpn.sessionDown)}', style: TextStyle(color: cs.primary, fontSize: 16)),
+                  Row(children: [
+                    Icon(Icons.cloud_download, color: cs.tertiary, size: 20),
+                    const SizedBox(width: 6),
+                    Text(fmtBytes(vpn.sessionDown), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ]),
                   Text(server == null ? '' : protocolLabel(server.protocol),
-                      style: TextStyle(color: cs.primary, fontSize: 20, fontWeight: FontWeight.w700)),
-                  Text('↑ ${fmtBytes(vpn.sessionUp)}', style: TextStyle(color: cs.primary, fontSize: 16)),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Row(children: [
+                    Text(fmtBytes(vpn.sessionUp), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 6),
+                    Icon(Icons.cloud_upload, color: cs.tertiary, size: 20),
+                  ]),
                 ]),
               ),
               Center(
@@ -101,55 +127,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               if (vpn.message.isNotEmpty && vpn.status != VpnStatus.connected)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 2, 24, 0),
                   child: Text(vpn.message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                 ),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: Text('Config Version : ${vpn.configVersion}  |  Local IP : ${vpn.localIp}',
-                      style: const TextStyle(fontSize: 13)),
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Text('Config Version : ${vpn.configVersion}   |   Local IP: ${vpn.localIp}',
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
               ),
               SelectorTile(
-                leading: Icon(Icons.my_location, color: cs.primary),
-                title: server?.name ?? 'Select server',
-                subtitle: server?.note ?? '',
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  color: cs.primary,
-                  child: Text(server == null ? '' : protocolLabel(server.protocol),
-                      style: TextStyle(color: cs.surface, fontWeight: FontWeight.w800)),
-                ),
+                leading: Icon(Icons.location_on_outlined, color: cs.primary, size: 22),
+                title: vpn.autoSelectServer ? 'Auto Select Server' : (server?.name ?? 'Select server'),
+                subtitle: vpn.autoSelectServer ? 'Fastest server' : (server?.note ?? ''),
+                trailing: const Icon(Icons.arrow_drop_down),
                 onTap: () => showServerSheet(context),
               ),
               SelectorTile(
-                leading: Text(profile?.flag ?? '🌐', style: const TextStyle(fontSize: 22)),
+                leading: Text(profile?.flag ?? '🌐', style: const TextStyle(fontSize: 20)),
                 title: profile?.name ?? 'Network',
                 subtitle: profile?.note ?? '',
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Custom', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+                  const Text('Custom'),
                   Switch(value: vpn.useProfile, onChanged: vpn.setUseProfile),
                 ]),
                 onTap: () => showProfileSheet(context),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    side: BorderSide(color: cs.primary, width: 1.6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                  ),
-                  onPressed: () => showImportSheet(context),
-                  child: Text('Import .npvt / .nvps Config',
-                      style: TextStyle(color: cs.primary, fontSize: 17, fontWeight: FontWeight.w700)),
-                ),
-              ),
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
+            padding: const EdgeInsets.symmetric(vertical: 22),
             child: StartButton(status: vpn.status, onTap: vpn.toggle),
           ),
         ]),

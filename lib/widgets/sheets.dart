@@ -77,14 +77,26 @@ class _ServerList extends StatelessWidget {
         ),
         Expanded(
           child: ListView(children: [
+            ListTile(
+              leading: Icon(Icons.public, color: cs.primary, size: 28),
+              title: const Text('Auto Select Server'),
+              subtitle: const Text('Connect to the fastest server'),
+              selected: vpn.autoSelectServer,
+              trailing: vpn.autoSelectServer ? Icon(Icons.check_circle, color: cs.tertiary) : null,
+              onTap: () {
+                vpn.setAutoSelect(true);
+                Navigator.pop(context);
+              },
+            ),
+            const Divider(height: 1),
             for (final s in vpn.servers)
               ListTile(
                 leading: Text(s.flag, style: const TextStyle(fontSize: 24)),
                 title: Text(s.name),
                 subtitle: Text('${protocolLabel(s.protocol)} • ${s.host}:${s.port}'),
-                selected: vpn.selected?.id == s.id,
+                selected: !vpn.autoSelectServer && vpn.selected?.id == s.id,
                 onTap: () {
-                  vpn.select(s);
+                  vpn.select(s, manual: true);
                   Navigator.pop(context);
                 },
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [

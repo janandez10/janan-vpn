@@ -49,7 +49,9 @@ class SettingsController extends ChangeNotifier {
   String get themeKey => str('theme', 'neon');
   String get splitMode => str('splitMode', 'off');
   List<String> get splitApps => _p.getStringList('splitApps') ?? [];
-  String get remoteConfigUrl => str('remoteUrl');
+  static const defaultConfigUrl = 'https://raw.githubusercontent.com/janandez10/janan-vpn/main/config/servers.json';
+  String get remoteConfigUrl => str('remoteUrl', defaultConfigUrl);
+  bool get autoSelectServer => getBool('autoSelect', true);
   String get telegramUrl => str('telegramUrl', 'https://t.me/');
   String get selectedServerId => str('selected');
   int get lifetimeDown => integer('lifeDown');
