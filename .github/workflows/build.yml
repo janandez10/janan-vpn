@@ -33,10 +33,26 @@ jobs:
             cat patch.txt android/build.gradle > android/build.new
             mv android/build.new android/build.gradle
           fi
+      - name: Fetch libbox core
+        run: |
+          mkdir -p android/app/libs
+          curl -fL --retry 4 --retry-delay 10 https://jitpack.io/com/github/singbox-android/libbox/1.13.14/libbox-1.13.14.aar -o android/app/libs/libbox.aar
+          echo "d8ee7620047e4485199a9cf8db30e67d1497534117f1774a93c0696068b7b012  android/app/libs/libbox.aar" | sha256sum -c -
+          unzip -l android/app/libs/libbox.aar | grep "jni/"
+          unzip -p android/app/libs/libbox.aar classes.jar > /tmp/libbox-classes.jar
+          unzip -l /tmp/libbox-classes.jar | grep -iE "/Libbox.class|SetupOptions|CommandServer.class|PlatformInterface" || echo "Libbox classes not found"
       - name: Overlay native code
         run: |
           if [ -d native/android ]; then cp -r native/android/. android/; fi
           if [ -d native/ios ]; then cp -r native/ios/. ios/; fi
+      - name: Wire libbox into Gradle
+        run: |
+          printf '%s\n' '-keep class go.** { *; }' '-keep class io.nekohasekai.** { *; }' '-dontwarn go.**' '-dontwarn io.nekohasekai.**' > android/app/proguard-libbox.pro
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\ndependencies {\n    implementation(files("libs/libbox.aar"))\n}\n\nandroid {\n    buildTypes {\n        getByName("release") {\n            proguardFiles("proguard-libbox.pro")\n        }\n    }\n    packaging {\n        jniLibs {\n            excludes += setOf("lib/armeabi/**", "lib/x86/**", "lib/x86_64/**")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf "\ndependencies {\n    implementation files('libs/libbox.aar')\n}\n\nandroid {\n    buildTypes {\n        release {\n            proguardFiles 'proguard-libbox.pro'\n        }\n    }\n    packagingOptions {\n        jniLibs {\n            excludes += ['lib/armeabi/**', 'lib/x86/**', 'lib/x86_64/**']\n        }\n    }\n}\n" >> android/app/build.gradle
+          fi
       - run: flutter pub get
       - name: Analyze
         run: |
@@ -46,7 +62,9 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
-          flutter build apk --release --target-platform android-arm64 2>&1 | tee build.log
+          flutter build apk --release --target-platform android-arm,android-arm64 2>&1 | tee build.log
+      - name: Check APK native libraries (32 + 64-bit)
+        run: unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E " lib/" | awk '{print $4}'
       - name: Show build failure
         if: failure()
         run: |
@@ -64,5 +82,5 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: janan-vpn-apk
+          name: janan-vpn-v1.0.65-run${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk

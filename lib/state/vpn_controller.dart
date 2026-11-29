@@ -191,7 +191,19 @@ class VpnController extends ChangeNotifier {
         'splitApps': settings.splitApps,
       };
 
+  bool get autoSelectServer => settings.autoSelectServer;
+
+  Future<void> setAutoSelect(bool v) async {
+    await settings.setBool('autoSelect', v);
+    notifyListeners();
+  }
+
   Future<void> start() async {
+    if (autoSelectServer && servers.length > 1) {
+      message = 'Finding the fastest server...';
+      notifyListeners();
+      await autoSelect();
+    }
     final s = selected;
     if (s == null) {
       message = 'No server selected';
@@ -235,7 +247,8 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<void> select(ServerConfig s) async {
+  Future<void> select(ServerConfig s, {bool manual = false}) async {
+    if (manual) await settings.setBool('autoSelect', false);
     selected = s;
     await settings.setStr('selected', s.id);
     notifyListeners();

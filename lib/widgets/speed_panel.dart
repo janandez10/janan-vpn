@@ -21,21 +21,29 @@ class SpeedPanel extends StatelessWidget {
     return Container(
       height: 170,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(),
       child: Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: _GraphPainter(downHistory, upHistory, cs.primary, Colors.amber, cs.primary.withAlpha(45))),
-        Center(child: Image.asset('assets/images/logo.png', height: 118)),
+        CustomPaint(painter: _GraphPainter(downHistory, upHistory, cs.primary, Colors.amber, cs.onSurface.withAlpha(40))),
+        Center(
+          child: Container(
+            width: 124,
+            height: 124,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: cs.surface,
+              border: Border.all(color: cs.primary, width: 4),
+              boxShadow: [BoxShadow(color: cs.primary.withAlpha(110), blurRadius: 22)],
+            ),
+            child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
+          ),
+        ),
         Positioned(
-          top: 8,
-          left: 0,
-          right: 0,
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            Text('↓ ${down.toStringAsFixed(2)} KB/s',
-                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700, fontSize: 16)),
-            Text('↑ ${up.toStringAsFixed(2)} KB/s',
-                style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w700, fontSize: 16)),
-          ]),
+          left: 4,
+          bottom: 22,
+          child: Text('${down.toStringAsFixed(2)} KB/s',
+              style: TextStyle(color: cs.primary, fontSize: 10, fontWeight: FontWeight.w600)),
         ),
       ]),
     );

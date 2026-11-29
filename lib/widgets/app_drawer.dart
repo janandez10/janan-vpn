@@ -9,6 +9,7 @@ import '../screens/info_screens.dart';
 import '../screens/ip_hunter_screen.dart';
 import '../state/settings_controller.dart';
 import '../state/vpn_controller.dart';
+import 'sheets.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
@@ -44,6 +45,7 @@ class AppDrawer extends StatelessWidget {
             Text('Secure • Private • Fast', style: TextStyle(color: cs.onSurface.withAlpha(170), fontSize: 16)),
           ]),
         ),
+        item(Icons.file_download_outlined, 'Import Config', () => showImportSheet(nav.context)),
         item(Icons.download, 'UPDATE', () async {
           await vpn.checkRemote();
           final url = vpn.updateUrl;
