@@ -82,5 +82,5 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: janan-vpn-v1.0.66-run${{ github.run_number }}
+          name: janan-vpn-v1.0.67-run${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk

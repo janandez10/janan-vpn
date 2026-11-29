@@ -40,10 +40,19 @@ class SettingsController extends ChangeNotifier {
   bool get killSwitch => getBool('killSwitch');
   bool get autoConnect => getBool('autoConnect');
   bool get blockIpv6 => getBool('blockIpv6', true);
-  bool get dohEnabled => getBool('doh', true);
   bool get fragment => getBool('fragment');
   bool get biometricLock => getBool('biometric');
-  String get dohUrl => str('dohUrl', 'https://1.1.1.1/dns-query');
+
+  // DNS
+  String get dnsPresetKey => str('dnsPreset', 'cloudflare');
+  String get dnsProtocol => str('dnsProtocol', 'doh'); // doh | dot | plain
+  bool get adBlockEnabled => getBool('adBlock');
+  String get customDnsIp => str('customDnsIp');
+  String get customDohUrl => str('customDohUrl');
+  String get customDotHost => str('customDotHost');
+  String get splitDnsDomains => str('splitDnsDomains');
+  List<String> get splitDnsDomainList =>
+      splitDnsDomains.split(RegExp(r'[,\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
   int get mtu => integer('mtu', 1400);
   int get autoStopMinutes => integer('autoStop');
   String get themeKey => str('theme', 'neon');

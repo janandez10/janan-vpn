@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/settings_controller.dart';
+import '../utils/dns_presets.dart';
 import '../widgets/sheets.dart';
 import 'app_picker_screen.dart';
 
@@ -48,8 +49,40 @@ class AppSettingsScreen extends StatelessWidget {
         toggle('CPU Wakelock', 'Keep CPU active for background stability.', 'wakelock', s.wakelock),
         toggle('TLS Fragment', 'Split the TLS handshake into small pieces.', 'fragment', s.fragment),
         toggle('Block IPv6', 'Prevent IPv6 leaks outside the tunnel.', 'blockIpv6', s.blockIpv6),
-        toggle('DNS over HTTPS', 'Encrypt DNS lookups through the tunnel.', 'doh', s.dohEnabled),
-        textTile('DoH server URL', 'dohUrl', s.dohUrl, ''),
+        section('DNS'),
+        toggle('Forward DNS', 'Resolve domains through the DNS provider below instead of locally.', 'forwardDns',
+            s.forwardDns),
+        ListTile(
+          title: const Text('DNS Provider', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+          subtitle: Text(dnsPresetFor(s.dnsPresetKey).note),
+          trailing: DropdownButton<String>(
+            value: s.dnsPresetKey,
+            items: dnsPresets.map((p) => DropdownMenuItem(value: p.key, child: Text(p.label))).toList(),
+            onChanged: (v) => s.setStr('dnsPreset', v ?? 'cloudflare'),
+          ),
+        ),
+        ListTile(
+          title: const Text('DNS Protocol', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+          subtitle: const Text('DoH and DoT encrypt lookups; Plain does not.'),
+          trailing: DropdownButton<String>(
+            value: s.dnsProtocol,
+            items: const [
+              DropdownMenuItem(value: 'doh', child: Text('DNS over HTTPS')),
+              DropdownMenuItem(value: 'dot', child: Text('DNS over TLS')),
+              DropdownMenuItem(value: 'plain', child: Text('Plain')),
+            ],
+            onChanged: (v) => s.setStr('dnsProtocol', v ?? 'doh'),
+          ),
+        ),
+        if (s.dnsPresetKey == 'custom') ...[
+          textTile('Custom DNS IP', 'customDnsIp', s.customDnsIp, 'e.g. 1.1.1.1'),
+          textTile('Custom DoH URL', 'customDohUrl', s.customDohUrl, 'https://.../dns-query'),
+          textTile('Custom DoT host', 'customDotHost', s.customDotHost, 'e.g. dns.example.com'),
+        ],
+        toggle('Ad & Tracker Blocking', 'Reject known ad and tracker domains at the DNS level.', 'adBlock',
+            s.adBlockEnabled),
+        textTile('Split DNS (resolve direct)', 'splitDnsDomains', s.splitDnsDomains,
+            'Comma or newline separated domains'),
         ListTile(
           title: Text('MTU: ${s.mtu}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
           subtitle: Slider(

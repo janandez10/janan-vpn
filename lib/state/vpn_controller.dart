@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../models/models.dart';
 import '../services/link_parser.dart';
 import '../services/vpn_channel.dart';
+import '../utils/dns_presets.dart';
 import 'settings_controller.dart';
 
 enum VpnStatus { disconnected, connecting, connected, disconnecting, error }
@@ -174,12 +175,27 @@ class VpnController extends ChangeNotifier {
     return o;
   }
 
+  Map<String, dynamic> _dns() {
+    final preset = dnsPresetFor(settings.dnsPresetKey);
+    final custom = preset.key == 'custom';
+    return {
+      'protocol': settings.dnsProtocol,
+      'ip': custom ? settings.customDnsIp : preset.ip,
+      'dohUrl': custom ? settings.customDohUrl : preset.dohUrl,
+      'dotHost': custom ? settings.customDotHost : preset.dotHost,
+      'forward': settings.forwardDns,
+      'adBlock': settings.adBlockEnabled,
+      'adBlockDomains': settings.adBlockEnabled ? adBlockDomains : <String>[],
+      'splitDomains': settings.splitDnsDomainList,
+    };
+  }
+
   Map<String, dynamic> _request(ServerConfig s) => {
         'title': s.name,
         'serverHost': s.host,
         'outbound': _outbound(s),
         'mtu': settings.mtu,
-        'dns': {'doh': settings.dohEnabled, 'url': settings.dohUrl, 'forward': settings.forwardDns},
+        'dns': _dns(),
         'forwardUdp': settings.forwardUdp,
         'compression': settings.compression,
         'wakelock': settings.wakelock,
