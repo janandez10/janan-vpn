@@ -52,7 +52,7 @@ class SettingsController extends ChangeNotifier {
   static const defaultConfigUrl = 'https://raw.githubusercontent.com/janandez10/janan-vpn/main/config/servers.json';
   String get remoteConfigUrl => str('remoteUrl', defaultConfigUrl);
   bool get autoSelectServer => getBool('autoSelect', true);
-  String get telegramUrl => str('telegramUrl', 'https://t.me/');
+  String get telegramUrl => str('telegramUrl', 'https://t.me/+NaYli0qr6ftmYzFk');
   String get selectedServerId => str('selected');
   int get lifetimeDown => integer('lifeDown');
   int get lifetimeUp => integer('lifeUp');

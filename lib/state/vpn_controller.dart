@@ -199,6 +199,12 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (!await channel.isOnline()) {
+      status = VpnStatus.disconnected;
+      message = 'Turn on Wi-Fi or mobile data to connect';
+      notifyListeners();
+      return;
+    }
     if (autoSelectServer && servers.length > 1) {
       message = 'Finding the fastest server...';
       notifyListeners();
@@ -365,6 +371,14 @@ class VpnController extends ChangeNotifier {
         await settings.setStr('configVersion', v);
         final links = ((j['servers'] as List?) ?? []).cast<String>();
         await importText(links.join('\n'));
+        final remote = ((j['profiles'] as List?) ?? [])
+            .map((e) => NetworkProfile.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        for (final p in remote) {
+          profiles.removeWhere((old) => old.id == p.id);
+          profiles.add(p);
+        }
+        if (remote.isNotEmpty) await _persistProfiles();
       }
       notices = ((j['notices'] as List?) ?? [])
           .map((e) => {'title': '${(e as Map)['title']}', 'body': '${e['body']}'})
