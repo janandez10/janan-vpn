@@ -58,6 +58,7 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
+            "isOnline" -> result.success(isOnline())
             "hwid" -> {
                 val id = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
                 result.success(id ?: "UNKNOWN")
@@ -125,6 +126,16 @@ class MainActivity : FlutterActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), requestNotifications)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        if (Build.VERSION.SDK_INT < 23) return cm.activeNetworkInfo?.isConnected == true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
     private fun hotspotIp(): String? {

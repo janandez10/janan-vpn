@@ -9,6 +9,7 @@ class VpnChannel {
       _events.receiveBroadcastStream().map((v) => Map<String, dynamic>.from(v as Map));
 
   Future<bool> prepare() async => (await _call<bool>('prepare')) ?? true;
+  Future<bool> isOnline() async => (await _call<bool>('isOnline')) ?? true;
   Future<void> start(Map<String, dynamic> request) => _call<void>('start', request);
   Future<void> stop() => _call<void>('stop');
   Future<String> hwid() async => (await _call<String>('hwid')) ?? 'UNAVAILABLE';

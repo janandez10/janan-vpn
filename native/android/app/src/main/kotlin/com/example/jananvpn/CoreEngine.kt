@@ -9,9 +9,14 @@ data class VpnRequest(
     val serverHost: String,
     val outbound: String,
     val mtu: Int,
-    val dohEnabled: Boolean,
-    val dohUrl: String,
+    val dnsProtocol: String,
+    val dnsIp: String,
+    val dnsDohUrl: String,
+    val dnsDotHost: String,
     val forwardDns: Boolean,
+    val adBlock: Boolean,
+    val adBlockDomains: List<String>,
+    val splitDnsDomains: List<String>,
     val forwardUdp: Boolean,
     val compression: Boolean,
     val wakelock: Boolean,
@@ -31,14 +36,23 @@ data class VpnRequest(
             if (apps != null) {
                 for (i in 0 until apps.length()) list.add(apps.getString(i))
             }
+            fun strings(key: String): List<String> {
+                val arr = dns?.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).map { arr.getString(it) }
+            }
             return VpnRequest(
                 title = o.optString("title", "Janan VPN"),
                 serverHost = o.optString("serverHost"),
                 outbound = o.optJSONObject("outbound")?.toString() ?: "{}",
                 mtu = o.optInt("mtu", 1400),
-                dohEnabled = dns?.optBoolean("doh", true) ?: true,
-                dohUrl = dns?.optString("url", "https://1.1.1.1/dns-query") ?: "https://1.1.1.1/dns-query",
+                dnsProtocol = dns?.optString("protocol", "doh") ?: "doh",
+                dnsIp = dns?.optString("ip", "1.1.1.1") ?: "1.1.1.1",
+                dnsDohUrl = dns?.optString("dohUrl", "https://1.1.1.1/dns-query") ?: "https://1.1.1.1/dns-query",
+                dnsDotHost = dns?.optString("dotHost", "cloudflare-dns.com") ?: "cloudflare-dns.com",
                 forwardDns = dns?.optBoolean("forward", false) ?: false,
+                adBlock = dns?.optBoolean("adBlock", false) ?: false,
+                adBlockDomains = strings("adBlockDomains"),
+                splitDnsDomains = strings("splitDomains"),
                 forwardUdp = o.optBoolean("forwardUdp", false),
                 compression = o.optBoolean("compression", false),
                 wakelock = o.optBoolean("wakelock", true),

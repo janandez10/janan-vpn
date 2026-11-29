@@ -14,8 +14,24 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) => showModalBot
       builder: builder,
     );
 
-Future<void> showServerSheet(BuildContext context) => _sheet(context, (_) => const _ServerList());
-Future<void> showProfileSheet(BuildContext context) => _sheet(context, (_) => const _ProfileList());
+Future<void> _picker(BuildContext context, Widget child) => showDialog(
+      context: context,
+      builder: (c) {
+        final cs = Theme.of(c).colorScheme;
+        return Dialog(
+          backgroundColor: cs.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 60),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: cs.primary, width: 2),
+          ),
+          child: Padding(padding: const EdgeInsets.all(12), child: child),
+        );
+      },
+    );
+
+Future<void> showServerSheet(BuildContext context) => _picker(context, const _ServerPicker());
+Future<void> showProfileSheet(BuildContext context) => _picker(context, const _ProfilePicker());
 Future<void> showImportSheet(BuildContext context) => _sheet(context, (_) => const _ImportOptions());
 
 Future<List<String>?> showForm(BuildContext context, String title, List<String> labels) {
@@ -41,121 +57,176 @@ Future<List<String>?> showForm(BuildContext context, String title, List<String> 
   );
 }
 
-class _ServerList extends StatelessWidget {
-  const _ServerList();
+class _PickCard extends StatelessWidget {
+  const _PickCard({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+    this.onLongPress,
+  });
+
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final String? badge;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: selected ? cs.primary.withAlpha(35) : Colors.transparent,
+            border: Border.all(color: selected ? cs.primary : cs.primary.withAlpha(110), width: 1.4),
+          ),
+          child: Row(children: [
+            SizedBox(width: 40, child: Center(child: leading)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                if (subtitle.isNotEmpty)
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              ]),
+            ),
+            if (badge != null)
+              Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(6)),
+                child: Text(badge!, style: TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w800)),
+              ),
+            const SizedBox(width: 8),
+            Icon(selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: selected ? cs.tertiary : cs.onSurface.withAlpha(150)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServerPicker extends StatelessWidget {
+  const _ServerPicker();
 
   @override
   Widget build(BuildContext context) {
     final vpn = context.watch<VpnController>();
     final cs = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.7,
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: vpn.pingAll,
-                icon: const Icon(Icons.speed),
-                label: const Text('Ping all'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () async {
-                  final nav = Navigator.of(context);
-                  await vpn.autoSelect();
-                  nav.pop();
-                },
-                icon: const Icon(Icons.bolt),
-                label: const Text('Auto select'),
-              ),
-            ),
-          ]),
-        ),
-        Expanded(
-          child: ListView(children: [
-            ListTile(
-              leading: Icon(Icons.public, color: cs.primary, size: 28),
-              title: const Text('Auto Select Server'),
-              subtitle: const Text('Connect to the fastest server'),
-              selected: vpn.autoSelectServer,
-              trailing: vpn.autoSelectServer ? Icon(Icons.check_circle, color: cs.tertiary) : null,
-              onTap: () {
-                vpn.setAutoSelect(true);
-                Navigator.pop(context);
-              },
-            ),
-            const Divider(height: 1),
-            for (final s in vpn.servers)
-              ListTile(
-                leading: Text(s.flag, style: const TextStyle(fontSize: 24)),
-                title: Text(s.name),
-                subtitle: Text('${protocolLabel(s.protocol)} • ${s.host}:${s.port}'),
-                selected: !vpn.autoSelectServer && vpn.selected?.id == s.id,
-                onTap: () {
-                  vpn.select(s, manual: true);
-                  Navigator.pop(context);
-                },
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(
-                    s.pingMs < 0 ? '--' : '${s.pingMs} ms',
-                    style: TextStyle(color: s.pingMs < 0 ? cs.error : cs.tertiary),
-                  ),
-                  IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => vpn.removeServer(s.id)),
-                ]),
-              ),
-          ]),
-        ),
+    void close() => Navigator.pop(context);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        const Expanded(child: Text('Select Server', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        IconButton(tooltip: 'Ping all', icon: const Icon(Icons.speed), onPressed: vpn.pingAll),
       ]),
-    );
+      Flexible(
+        child: ListView(shrinkWrap: true, children: [
+          _PickCard(
+            leading: Icon(Icons.public, color: cs.primary, size: 30),
+            title: 'Auto Select Server',
+            subtitle: 'Fastest server',
+            badge: 'Auto',
+            selected: vpn.autoSelectServer,
+            onTap: () {
+              vpn.setAutoSelect(true);
+              close();
+            },
+          ),
+          for (final s in vpn.servers)
+            _PickCard(
+              leading: Text(s.flag, style: const TextStyle(fontSize: 24)),
+              title: s.name,
+              subtitle: [if (s.pingMs >= 0) '${s.pingMs} ms', if (s.note.isNotEmpty) s.note].join(' • '),
+              badge: protocolLabel(s.protocol),
+              selected: !vpn.autoSelectServer && vpn.selected?.id == s.id,
+              onTap: () {
+                vpn.select(s, manual: true);
+                close();
+              },
+              onLongPress: () => vpn.removeServer(s.id),
+            ),
+        ]),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(top: 4),
+        child: Text('Long-press a server to remove it', style: TextStyle(fontSize: 11)),
+      ),
+    ]);
   }
 }
 
-class _ProfileList extends StatelessWidget {
-  const _ProfileList();
+class _ProfilePicker extends StatefulWidget {
+  const _ProfilePicker();
+
+  @override
+  State<_ProfilePicker> createState() => _ProfilePickerState();
+}
+
+class _ProfilePickerState extends State<_ProfilePicker> {
+  String query = '';
 
   @override
   Widget build(BuildContext context) {
     final vpn = context.watch<VpnController>();
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.6,
-      child: Column(children: [
-        ListTile(
-          leading: const Icon(Icons.add_circle_outline),
-          title: const Text('Add network profile'),
-          onTap: () async {
-            final v = await showForm(context, 'Network profile', ['Name', 'Note', 'SNI override', 'Host header override']);
-            if (v == null || v[0].isEmpty) return;
-            await vpn.addProfile(NetworkProfile(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              name: v[0],
-              note: v[1],
-              sni: v[2],
-              hostHeader: v[3],
-            ));
-          },
+    final cs = Theme.of(context).colorScheme;
+    final list = vpn.profiles.where((p) => p.name.toLowerCase().contains(query.toLowerCase())).toList();
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(
+        onChanged: (v) => setState(() => query = v),
+        decoration: InputDecoration(
+          hintText: 'Search network name',
+          suffixIcon: Icon(Icons.search, color: cs.primary),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         ),
-        Expanded(
-          child: ListView(children: [
-            for (final p in vpn.profiles)
-              ListTile(
-                leading: Text(p.flag, style: const TextStyle(fontSize: 24)),
-                title: Text(p.name),
-                subtitle: Text(p.note),
-                selected: vpn.profile?.id == p.id,
-                onTap: () {
-                  vpn.selectProfile(p);
-                  Navigator.pop(context);
-                },
-                trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => vpn.removeProfile(p.id)),
-              ),
-          ]),
-        ),
-      ]),
-    );
+      ),
+      const SizedBox(height: 10),
+      Flexible(
+        child: ListView(shrinkWrap: true, children: [
+          for (final p in list)
+            _PickCard(
+              leading: Text(p.flag, style: const TextStyle(fontSize: 24)),
+              title: p.name,
+              subtitle: p.note,
+              selected: vpn.profile?.id == p.id,
+              onTap: () {
+                vpn.selectProfile(p);
+                Navigator.pop(context);
+              },
+              onLongPress: () => vpn.removeProfile(p.id),
+            ),
+        ]),
+      ),
+      TextButton.icon(
+        icon: const Icon(Icons.add_circle_outline),
+        label: const Text('Add network profile'),
+        onPressed: () async {
+          final v = await showForm(context, 'Network profile', ['Name', 'Note', 'SNI override', 'Host header override']);
+          if (v == null || v[0].isEmpty) return;
+          await vpn.addProfile(NetworkProfile(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            name: v[0],
+            note: v[1],
+            sni: v[2],
+            hostHeader: v[3],
+          ));
+        },
+      ),
+    ]);
   }
 }
 

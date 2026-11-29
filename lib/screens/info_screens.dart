@@ -84,7 +84,7 @@ class AboutScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('About Info')),
       body: ListView(children: [
         Padding(padding: const EdgeInsets.all(20), child: Center(child: Image.asset('assets/images/logo.png', height: 140))),
-        const ListTile(title: Text('App version'), trailing: Text('1.0.65')),
+        const ListTile(title: Text('App version'), trailing: Text('1.0.67')),
         ListTile(title: const Text('Config version'), trailing: Text(vpn.configVersion)),
         ListTile(title: const Text('Total downloaded'), trailing: Text(fmtBytes(s.lifetimeDown))),
         ListTile(title: const Text('Total uploaded'), trailing: Text(fmtBytes(s.lifetimeUp))),
