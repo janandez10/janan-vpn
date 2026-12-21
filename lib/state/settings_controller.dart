@@ -59,6 +59,8 @@ class SettingsController extends ChangeNotifier {
   String get splitMode => str('splitMode', 'off');
   List<String> get splitApps => _p.getStringList('splitApps') ?? [];
   static const defaultConfigUrl = 'https://raw.githubusercontent.com/janandez10/janan-vpn/main/config/servers.json';
+  /// Login server URL. Leave empty to run without login; config/servers.json `authUrl` overrides it.
+  static const defaultAuthUrl = '';
   String get remoteConfigUrl => str('remoteUrl', defaultConfigUrl);
   bool get autoSelectServer => getBool('autoSelect', true);
   String get telegramUrl => str('telegramUrl', 'https://t.me/+NaYli0qr6ftmYzFk');

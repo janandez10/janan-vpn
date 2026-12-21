@@ -162,3 +162,22 @@ class NetworkProfile {
         hostHeader: j['hostHeader'] as String? ?? '',
       );
 }
+
+/// Networks listed in the app by default. SNI / host header are empty until you fill them in
+/// (here or through config/servers.json), so these use the server's own settings for now.
+List<NetworkProfile> defaultProfiles() => [
+      NetworkProfile(id: 'ug-airtel', name: 'UG Airtel Activated', note: 'Working GCP Tunnel', flag: '🇺🇬'),
+      NetworkProfile(id: 'auto-random', name: 'Auto select servers', note: 'Random', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-v2ray', name: 'Airtel || V2RAY', note: 'v2ray no Lag', flag: '🇺🇬'),
+      NetworkProfile(id: 'ug-lyca-free', name: 'Uganda Lyca mobile Free Unlimited', flag: '🇺🇬'),
+      NetworkProfile(id: 'ug-lyca-2025', name: 'Uganda Lycamobile 2025', flag: '🇺🇬'),
+      NetworkProfile(id: 'ug-airtel-300mb', name: 'Uganda | Airtel 300MB DAILY', flag: '🇺🇬'),
+      NetworkProfile(id: 'udp-mega-all', name: 'UDP MEGA ALL COUNTRY FREE', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-sim-v2ray', name: 'AIRTEL ACTIVATED SIMCARDS V2RAY', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-sim-v2ray-2', name: 'AIRTEL ACTIVATED SIMCARDS V2RAY 2', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-sim-udp', name: 'AIRTEL ACTIVATED SIMCARDS UDP', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-lfh-unlimited', name: 'AIRTEL LEARN FROM HOME UNLIMITED', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-tiktok', name: 'AIRTEL TIKTOK BUNDLE (UNLIMITED)', flag: '🇺🇬'),
+      NetworkProfile(id: 'airtel-lfh-v2ray', name: 'AIRTEL LFH V2RAY (REDUCES)', flag: '🇺🇬'),
+      NetworkProfile(id: 'mtn-yotv', name: 'MTN YOTV BUNDLES', note: 'Buy YOTV from My MTN app', flag: '🇺🇬'),
+    ];

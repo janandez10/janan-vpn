@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/models.dart';
+import '../state/auth_controller.dart';
 import '../state/vpn_controller.dart';
 import '../utils/format.dart';
 import '../widgets/app_drawer.dart';
@@ -43,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final vpn = context.watch<VpnController>();
+    final auth = context.watch<AuthController>();
     final cs = Theme.of(context).colorScheme;
     final server = vpn.selected;
     final profile = vpn.profile;
@@ -135,6 +137,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text('Config Version : ${vpn.configVersion}   |   Local IP: ${vpn.localIp}',
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
               ),
+              if (auth.required && auth.loggedIn)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text(
+                    auth.daysLeft == null
+                        ? 'Logged in as ${auth.username}'
+                        : '${auth.username}   |   Expiry: ${auth.daysLeft} ${auth.daysLeft == 1 ? 'Day' : 'Days'}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: auth.expired ? cs.error : null),
+                  ),
+                ),
               SelectorTile(
                 leading: Icon(Icons.location_on_outlined, color: cs.primary, size: 22),
                 title: vpn.autoSelectServer ? 'Auto Select Server' : (server?.name ?? 'Select server'),

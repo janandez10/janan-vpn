@@ -1,5 +1,5 @@
 {
-  "configVersion": "1.0.64",
+  "configVersion": "1.0.65",
   "servers": [],
   "notices": [
     {
@@ -8,5 +8,119 @@
     }
   ],
   "update": null,
-  "profiles": []
+  "profiles": [
+    {
+      "id": "ug-airtel",
+      "name": "UG Airtel Activated",
+      "note": "Working GCP Tunnel",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "auto-random",
+      "name": "Auto select servers",
+      "note": "Random",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-v2ray",
+      "name": "Airtel || V2RAY",
+      "note": "v2ray no Lag",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "ug-lyca-free",
+      "name": "Uganda Lyca mobile Free Unlimited",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "ug-lyca-2025",
+      "name": "Uganda Lycamobile 2025",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "ug-airtel-300mb",
+      "name": "Uganda | Airtel 300MB DAILY",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "udp-mega-all",
+      "name": "UDP MEGA ALL COUNTRY FREE",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-sim-v2ray",
+      "name": "AIRTEL ACTIVATED SIMCARDS V2RAY",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-sim-v2ray-2",
+      "name": "AIRTEL ACTIVATED SIMCARDS V2RAY 2",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-sim-udp",
+      "name": "AIRTEL ACTIVATED SIMCARDS UDP",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-lfh-unlimited",
+      "name": "AIRTEL LEARN FROM HOME UNLIMITED",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-tiktok",
+      "name": "AIRTEL TIKTOK BUNDLE (UNLIMITED)",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "airtel-lfh-v2ray",
+      "name": "AIRTEL LFH V2RAY (REDUCES)",
+      "note": "",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    },
+    {
+      "id": "mtn-yotv",
+      "name": "MTN YOTV BUNDLES",
+      "note": "Buy YOTV from My MTN app",
+      "flag": "🇺🇬",
+      "sni": "",
+      "hostHeader": ""
+    }
+  ],
+  "authUrl": ""
 }

@@ -7,6 +7,7 @@ import '../screens/app_settings_screen.dart';
 import '../screens/hotspot_screen.dart';
 import '../screens/info_screens.dart';
 import '../screens/ip_hunter_screen.dart';
+import '../state/auth_controller.dart';
 import '../state/settings_controller.dart';
 import '../state/vpn_controller.dart';
 import 'sheets.dart';
@@ -19,6 +20,7 @@ class AppDrawer extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final vpn = context.read<VpnController>();
     final settings = context.read<SettingsController>();
+    final auth = context.read<AuthController>();
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
@@ -63,6 +65,11 @@ class AppDrawer extends StatelessWidget {
         item(Icons.receipt_long, 'Connection Logs', () => go(const LogsScreen())),
         item(Icons.info_outline, 'About Info', () => go(const AboutScreen())),
         item(Icons.fingerprint, 'HWID', () => go(const HwidScreen())),
+        if (auth.required && auth.loggedIn)
+          item(Icons.logout, 'LOGOUT', () async {
+            await vpn.stop();
+            await auth.logout();
+          }),
         item(Icons.close, 'EXIT', () async {
           await vpn.stop();
           SystemNavigator.pop();

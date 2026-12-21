@@ -19,6 +19,9 @@ class VpnController extends ChangeNotifier {
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _autoStop;
 
+  /// Returns a reason when connecting is not allowed (not logged in / expired), else null.
+  String? Function() connectGuard = () => null;
+
   VpnStatus status = VpnStatus.disconnected;
   List<ServerConfig> servers = [];
   List<NetworkProfile> profiles = [];
@@ -43,9 +46,7 @@ class VpnController extends ChangeNotifier {
     servers = _decode(settings.str('servers'), ServerConfig.fromJson);
     if (servers.isEmpty) servers = [_defaultServer()];
     profiles = _decode(settings.str('profiles'), NetworkProfile.fromJson);
-    if (profiles.isEmpty) {
-      profiles = [NetworkProfile(id: 'ug-airtel', name: 'UG Airtel Activated', note: 'Working GCP Tunnel', flag: '🇺🇬')];
-    }
+    if (profiles.isEmpty) profiles = defaultProfiles();
     selected = servers.firstWhere((s) => s.id == settings.selectedServerId, orElse: () => servers.first);
     profile = profiles.firstWhere((p) => p.id == settings.str('profile'), orElse: () => profiles.first);
     useProfile = settings.getBool('useProfile', true);
@@ -215,6 +216,13 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    final blocked = connectGuard();
+    if (blocked != null) {
+      status = VpnStatus.disconnected;
+      message = blocked;
+      notifyListeners();
+      return;
+    }
     if (!await channel.isOnline()) {
       status = VpnStatus.disconnected;
       message = 'Turn on Wi-Fi or mobile data to connect';
@@ -381,6 +389,8 @@ class VpnController extends ChangeNotifier {
       final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
       if (r.statusCode != 200) return;
       final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final au = j['authUrl'];
+      if (au is String && au != settings.str('authUrl')) await settings.setStr('authUrl', au);
       final v = j['configVersion'] as String?;
       if (v != null && v != configVersion) {
         configVersion = v;

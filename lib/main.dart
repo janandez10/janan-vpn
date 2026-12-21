@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'state/auth_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/vpn_controller.dart';
 import 'theme/app_theme.dart';
@@ -10,11 +12,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = SettingsController();
   await settings.load();
+  final auth = AuthController(settings);
   final vpn = VpnController(settings);
+  vpn.connectGuard = () => auth.blockReason;
   await vpn.init();
+  auth.revalidate();
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: settings),
+      ChangeNotifierProvider.value(value: auth),
       ChangeNotifierProvider.value(value: vpn),
     ],
     child: const JananApp(),
@@ -31,7 +37,7 @@ class JananApp extends StatelessWidget {
       title: 'Janan VPN',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(settings.themeKey),
-      home: const LockGate(child: HomeScreen()),
+      home: const LockGate(child: AuthGate(child: HomeScreen())),
     );
   }
 }
@@ -72,5 +78,18 @@ class _LockGateState extends State<LockGate> {
     return Scaffold(
       body: Center(child: FilledButton(onPressed: _unlock, child: const Text('Unlock'))),
     );
+  }
+}
+
+/// Shows the login screen until the user is signed in (only when a login server is configured).
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    if (auth.required && !auth.loggedIn) return const LoginScreen();
+    return child;
   }
 }
