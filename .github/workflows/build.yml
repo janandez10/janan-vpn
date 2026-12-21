@@ -1,6 +1,8 @@
 name: Build Janan VPN
 on:
   push:
+    paths-ignore:
+      - 'server/**'
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}

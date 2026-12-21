@@ -16,3 +16,7 @@ account has expired, and signs the user out if the server answers `ok:false` on 
 ## Networks
 The network list (Airtel / Lyca / MTN names) lives in `defaultProfiles()` in `lib/models/models.dart` and in
 `profiles` in `config/servers.json`. SNI / host header are empty until you fill them in.
+
+## Login server (`server/`)
+Dependency-free Node server: users, passwords (scrypt), expiry, tokens and an admin page at `/admin`.
+Env: `DATABASE_URL` (Neon Postgres), `ADMIN_TOKEN`, `TRUST_PROXY=true` on Render. Tests: `cd server && npm test`.

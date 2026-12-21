@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Janan VPN admin</title>
+<style>
+:root{--bg:#07111c;--card:#0b1b2b;--line:#17314a;--tx:#e8f1f8;--mut:#8aa3b8;--acc:#22d3ee;--ok:#39e58c;--err:#ff5252}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding:16px;max-width:760px;margin:auto}
+h1{font-size:22px;color:var(--acc)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:#06101a;color:var(--tx)}
+input{width:100%;margin:4px 0}button{background:var(--acc);color:#04222a;font-weight:700;border:0;cursor:pointer;padding:9px 12px}
+button.s{background:#1b3a55;color:var(--tx)}button.d{background:#5a1f26;color:#ffd5d5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 120px}.u{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.err{color:var(--err)}.btns{display:flex;gap:6px;flex-wrap:wrap}.btns button{flex:none;padding:7px 10px;font-size:13px}
+</style></head><body>
+<h1>Janan VPN — users</h1>
+<div class="card" id="login"><b>Admin token</b><input id="tok" type="password" placeholder="ADMIN_TOKEN" autocomplete="off"><button onclick="go()">Open</button><div id="lmsg" class="err"></div></div>
+<div id="app" style="display:none">
+ <div class="card"><b>Add user</b>
+  <div class="row"><input id="nu" placeholder="username"><input id="np" placeholder="password"><input id="nd" type="number" placeholder="days (e.g. 30)"></div>
+  <input id="nn" placeholder="note (optional)"><button onclick="add()">Create user</button><div id="amsg"></div></div>
+ <div class="card"><div class="u"><b>Users</b><button class="s" onclick="load()">Refresh</button></div><div id="list" class="mut">Loading…</div></div>
+</div>
+<script>
+var T='';function H(){return{'content-type':'application/json',authorization:'Bearer '+T}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+async function api(m,u,b){var r=await fetch(u,{method:m,headers:H(),body:b?JSON.stringify(b):undefined});var j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
+async function go(){T=document.getElementById('tok').value.trim();try{await load();document.getElementById('login').style.display='none';document.getElementById('app').style.display='block'}catch(e){document.getElementById('lmsg').textContent=e.message}}
+function left(u){if(!u.expiry)return'no expiry';var d=Math.ceil((new Date(u.expiry)-new Date())/864e5);return d<=0?'<span class="err">expired</span>':d+' day'+(d==1?'':'s')+' left'}
+async function load(){var j=await api('GET','/api/users');var h='';if(!j.users.length)h='<div class="mut">No users yet.</div>';
+ j.users.forEach(function(u){var n=encodeURIComponent(u.username);h+='<div class="card" style="margin:8px 0"><div class="u"><div><b>'+esc(u.username)+'</b> '+(u.disabled?'<span class="err">disabled</span>':'')+'<div class="mut">'+left(u)+(u.note?' · '+esc(u.note):'')+(u.last_login?' · last login '+new Date(u.last_login).toLocaleDateString():'')+'</div></div>'+
+ '<div class="btns"><button class="s" onclick="ext(\''+n+'\',30)">+30d</button><button class="s" onclick="ext(\''+n+'\',7)">+7d</button><button class="s" onclick="pw(\''+n+'\')">Password</button><button class="s" onclick="dis(\''+n+'\','+(!u.disabled)+')">'+(u.disabled?'Enable':'Disable')+'</button><button class="d" onclick="del(\''+n+'\')">Delete</button></div></div></div>'});
+ document.getElementById('list').innerHTML=h}
+async function add(){var m=document.getElementById('amsg');try{var b={username:nu.value,password:np.value,note:nn.value};if(nd.value)b.days=Number(nd.value);await api('POST','/api/users',b);m.className='ok';m.textContent='Created '+nu.value;nu.value=np.value=nd.value=nn.value='';load()}catch(e){m.className='err';m.textContent=e.message}}
+async function ext(n,d){await api('PATCH','/api/users/'+n,{addDays:d});load()}
+async function pw(n){var p=prompt('New password for '+decodeURIComponent(n));if(p){try{await api('PATCH','/api/users/'+n,{password:p});alert('Password changed')}catch(e){alert(e.message)}}}
+async function dis(n,v){await api('PATCH','/api/users/'+n,{disabled:v});load()}
+async function del(n){if(confirm('Delete '+decodeURIComponent(n)+'?')){await api('DELETE','/api/users/'+n);load()}}
+document.getElementById('tok').addEventListener('keydown',function(e){if(e.key=='Enter')go()});
+</script></body></html>
