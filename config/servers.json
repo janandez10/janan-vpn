@@ -1,5 +1,5 @@
 {
-  "configVersion": "1.0.65",
+  "configVersion": "1.0.66",
   "servers": [],
   "notices": [
     {
@@ -122,5 +122,5 @@
       "hostHeader": ""
     }
   ],
-  "authUrl": ""
+  "authUrl": "https://janan-auth.onrender.com/login"
 }

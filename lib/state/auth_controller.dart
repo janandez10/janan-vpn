@@ -73,7 +73,7 @@ class AuthController extends ChangeNotifier {
       error = e.message;
       return false;
     } catch (_) {
-      error = 'Cannot reach the login server. Check your internet and try again.';
+      error = 'Cannot reach the login server. Check your internet and try again (the server may be waking up).';
       return false;
     } finally {
       busy = false;
@@ -128,7 +128,7 @@ class AuthController extends ChangeNotifier {
   Future<Map<String, dynamic>> _post(Map<String, dynamic> body) async {
     final r = await http
         .post(Uri.parse(url), headers: {'content-type': 'application/json'}, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 55)); // the free server can take ~50s to wake up
     Map<String, dynamic> j = {};
     try {
       j = Map<String, dynamic>.from(jsonDecode(r.body) as Map);
