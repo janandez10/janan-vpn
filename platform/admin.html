@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Janan Nodes</title>
+<style>
+:root{--bg:#07111c;--card:#0b1b2b;--line:#17314a;--tx:#e8f1f8;--mut:#8aa3b8;--acc:#22d3ee;--ok:#39e58c;--err:#ff5252;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding:16px;max-width:780px;margin:auto}
+h1{font-size:22px;color:var(--acc)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:#06101a;color:var(--tx)}input{width:100%;margin:4px 0}
+button{background:var(--acc);color:#04222a;font-weight:700;border:0;cursor:pointer;padding:9px 12px}button.s{background:#1b3a55;color:var(--tx)}button.d{background:#5a1f26;color:#ffd5d5}
+.u{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
+.btns{display:flex;gap:6px;flex-wrap:wrap}.btns button{padding:7px 10px;font-size:13px}pre{background:#04101a;border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:8px 0}
+</style></head><body>
+<h1>Janan Nodes</h1>
+<div class="card" id="login"><b>Admin token</b><input id="tok" type="password" placeholder="ADMIN_TOKEN" autocomplete="off"><button onclick="go()">Open</button><div id="lmsg" class="err"></div></div>
+<div id="app" style="display:none">
+ <div class="card"><b>Add a server</b>
+  <div class="mut">Name it, then run the command it shows on your VPS (as root). The server appears below and in the app automatically.</div>
+  <input id="nn" placeholder="Name, e.g. Airtel Activated V2RAY"><input id="nf" placeholder="Flag (optional), e.g. 🇺🇬"><input id="nt" placeholder="Note (optional)">
+  <button onclick="add()">Create install command</button><div id="amsg"></div></div>
+ <div class="card"><div class="u"><b>Servers</b><button class="s" onclick="load()">Refresh</button></div><div id="list" class="mut">Loading…</div></div>
+</div>
+<script>
+var T='';function H(){return{'content-type':'application/json',authorization:'Bearer '+T}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+async function api(m,u,b){var r=await fetch(u,{method:m,headers:H(),body:b?JSON.stringify(b):undefined});var j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
+async function go(){T=document.getElementById('tok').value.trim();try{await load();login.style.display='none';app.style.display='block'}catch(e){lmsg.textContent=e.message}}
+function st(n){if(!n.enrolled)return'<span class="warn">waiting for install</span>';if(!n.enabled)return'<span class="mut">hidden from app</span>';return n.online?'<span class="ok">online</span>':(n.fails>0?'<span class="err">offline ('+n.fails+' failed checks)</span>':'<span class="warn">checking…</span>')}
+async function load(){var j=await api('GET','/api/nodes');var h=j.nodes.length?'':'<div class="mut">No servers yet. Add one above.</div>';
+ j.nodes.forEach(function(n){h+='<div class="card" style="margin:8px 0"><div class="u"><div><b>'+esc(n.flag)+' '+esc(n.name)+'</b> · '+st(n)+'<div class="mut">'+(n.ip?esc(n.ip)+':'+n.port:'not installed yet')+(n.note?' · '+esc(n.note):'')+'</div></div>'+
+ '<div class="btns">'+(n.enrolled?'<button class="s" onclick="chk('+n.id+')">Check</button><button class="s" onclick="cp('+n.id+')">Copy link</button>':'')+'<button class="s" onclick="tog('+n.id+','+(!n.enabled)+')">'+(n.enabled?'Hide':'Show')+'</button><button class="s" onclick="re('+n.id+')">Reinstall cmd</button><button class="d" onclick="del('+n.id+')">Delete</button></div></div></div>'});
+ list.innerHTML=h;window._n=j.nodes}
+async function add(){try{var j=await api('POST','/api/nodes',{name:nn.value,flag:nf.value,note:nt.value});amsg.innerHTML='<div class="ok">Created. Run this on your VPS as root:</div><pre>'+esc(j.command)+'</pre><div class="mut">Keep this command private — anyone with it can register a server under your account until you reinstall.</div>';nn.value=nf.value=nt.value='';load()}catch(e){amsg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}}
+async function chk(i){try{await api('POST','/api/nodes/'+i+'/check');load()}catch(e){alert(e.message)}}
+async function tog(i,v){await api('PATCH','/api/nodes/'+i,{enabled:v});load()}
+async function re(i){if(!confirm('Make a new install command? The current server entry is cleared until you run it again.'))return;var j=await api('POST','/api/nodes/'+i+'/reinstall');amsg.innerHTML='<div class="ok">New command:</div><pre>'+esc(j.command)+'</pre>';scrollTo(0,0);load()}
+async function del(i){if(confirm('Delete this server from the list?')){await api('DELETE','/api/nodes/'+i);load()}}
+function cp(i){var n=(window._n||[]).find(function(x){return x.id==i});if(n&&n.link){navigator.clipboard.writeText(n.link).then(function(){alert('Link copied')},function(){prompt('Copy:',n.link)})}}
+tok.addEventListener('keydown',function(e){if(e.key=='Enter')go()});
+</script></body></html>

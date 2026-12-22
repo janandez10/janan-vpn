@@ -1,0 +1,9 @@
+{
+  "name": "janan-nodes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Janan Nodes: turn any VPS into a VPN server for Janan VPN with one command, and publish the servers to the app.",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test test/nodes.test.js" }
+}

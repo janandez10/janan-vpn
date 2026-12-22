@@ -383,11 +383,19 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> checkRemote() async {
-    final url = settings.remoteConfigUrl;
-    if (url.isEmpty) return;
+    final custom = settings.str('remoteUrl');
+    // Normally: the Janan Nodes server (repo config + enrolled servers), then the repo config on GitHub as a fallback.
+    final urls = custom.isNotEmpty ? [custom] : [SettingsController.nodesConfigUrl, SettingsController.defaultConfigUrl];
+    for (final url in urls) {
+      if (await _loadRemote(url, urls.length > 1 && url == urls.first ? 35 : 12)) return;
+    }
+  }
+
+  Future<bool> _loadRemote(String url, int timeoutSeconds) async {
+    if (url.isEmpty) return false;
     try {
-      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
-      if (r.statusCode != 200) return;
+      final r = await http.get(Uri.parse(url)).timeout(Duration(seconds: timeoutSeconds));
+      if (r.statusCode != 200) return false;
       final j = jsonDecode(r.body) as Map<String, dynamic>;
       final au = j['authUrl'];
       if (au is String && au != settings.str('authUrl')) await settings.setStr('authUrl', au);
@@ -414,8 +422,10 @@ class VpnController extends ChangeNotifier {
       updateVersion = u?['version'] as String?;
       updateUrl = u?['url'] as String?;
       notifyListeners();
+      return true;
     } catch (e) {
-      _log('Remote config failed: $e');
+      _log('Remote config failed ($url): $e');
+      return false;
     }
   }
 
