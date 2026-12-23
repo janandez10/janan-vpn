@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Janan VPN</title>
+<meta name="description" content="Janan VPN is a mobile VPN app for Android, with account login, expiry tracking and a choice of networks.">
+<style>
+:root{--bg:#07111c;--card:#0b1b2b;--line:#17314a;--tx:#e8f1f8;--mut:#8aa3b8;--acc:#22d3ee}
+@media (prefers-color-scheme: light){:root{--bg:#f4f8fb;--card:#fff;--line:#d6e2ec;--tx:#10202e;--mut:#4d6678;--acc:#0891b2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 24px}
+h1{font-size:clamp(30px,6vw,44px);margin:0 0 8px;color:var(--acc);letter-spacing:-.5px}
+.lead{font-size:18px;color:var(--mut);margin:0 0 28px}
+h2{font-size:20px;margin:32px 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card b{display:block;margin-bottom:4px}
+.card span{color:var(--mut);font-size:14px}
+footer{max-width:760px;margin:0 auto;padding:18px 16px 40px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Janan VPN</h1>
+  <p class="lead">A mobile VPN app for Android, built by Jan Tech in Uganda.</p>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><b>Secure connection</b><span>Encrypts your phone's traffic through servers that we run ourselves.</span></div>
+    <div class="card"><b>Account login</b><span>Each user has a username and password, with the days left on the account shown in the app.</span></div>
+    <div class="card"><b>Choice of networks</b><span>Pick the network profile that suits your mobile provider.</span></div>
+    <div class="card"><b>Automatic updates of servers</b><span>The server list updates from our dashboard, so no new app install is needed when servers change.</span></div>
+  </div>
+
+  <h2>How it is built</h2>
+  <p>The app is a Flutter Android app. Servers run Xray (VLESS with Reality) on our own virtual servers, are enrolled with a one-command installer and are monitored by a management dashboard. Accounts are handled by a small login service with a Postgres database.</p>
+
+  <h2>Status</h2>
+  <p>Janan VPN is under active development. The Android app is not publicly released yet.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or access requests: <a href="https://t.me/+NaYli0qr6ftmYzFk">Janan VPN on Telegram</a>.</p>
+</main>
+<footer>
+  <span>&copy; 2026 Jan Tech</span>
+  <a href="https://simafri.com" rel="noopener">Powered by Simafri VPS</a>
+</footer>
+</body>
+</html>
