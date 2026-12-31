@@ -89,6 +89,10 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
+    // authUrl (which auth.required depends on) lives in SettingsController and is only known
+    // once checkRemote() fetches it, so this must rebuild on settings changes too, not just
+    // on AuthController ones, or a freshly installed app never routes to the login screen.
+    context.watch<SettingsController>();
     if (auth.required && !auth.loggedIn) return const LoginScreen();
     return child;
   }
