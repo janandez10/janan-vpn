@@ -1,0 +1,18 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [{
+    "listen": "127.0.0.1",
+    "port": 8080,
+    "protocol": "vless",
+    "settings": {
+      "clients": [{ "id": "7830efb9-9361-42ae-b8ad-359bf6bc05bb" }],
+      "decryption": "none"
+    },
+    "streamSettings": {
+      "network": "ws",
+      "wsSettings": { "path": "/janan" }
+    },
+    "sniffing": { "enabled": true, "destOverride": ["http", "tls", "quic"] }
+  }],
+  "outbounds": [{ "protocol": "freedom" }]
+}
