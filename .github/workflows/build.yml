@@ -3,10 +3,17 @@ on:
   push:
     paths-ignore:
       - 'server/**'
+      - 'platform/**'
+      - 'config/**'
+      - 'docs/**'
+      - 'vps-setup/**'
+      - '**.md'
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: write
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -64,7 +71,9 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
-          flutter build apk --release --target-platform android-arm,android-arm64 2>&1 | tee build.log
+          flutter build apk --release --target-platform android-arm,android-arm64 \
+            --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} \
+            2>&1 | tee build.log
       - name: Check APK native libraries (32 + 64-bit)
         run: unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E " lib/" | awk '{print $4}'
       - name: Show build failure
@@ -84,5 +93,33 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: janan-vpn-v1.0.67-run${{ github.run_number }}
+          name: janan-vpn-v1.0.${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish a GitHub Release (stable download link for in-app updates)
+        if: github.ref == 'refs/heads/main'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-v1.0.${{ github.run_number }}
+        run: |
+          mv build/app/outputs/flutter-apk/app-release.apk "janan-vpn-v1.0.${{ github.run_number }}.apk"
+          gh release create "$TAG" "janan-vpn-v1.0.${{ github.run_number }}.apk" \
+            --title "Janan VPN 1.0.${{ github.run_number }}" \
+            --notes "Automated build from commit ${{ github.sha }}."
+          url=$(gh release view "$TAG" --json assets -q '.assets[0].browser_download_url')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Point the app's update checker at this release
+        if: github.ref == 'refs/heads/main' && steps.release.outputs.url != ''
+        run: |
+          python3 scripts/set_update_pointer.py "$RUN_NUMBER" "$ASSET_URL"
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add config/servers.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto: point update checker at 1.0.${{ github.run_number }} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          ASSET_URL: ${{ steps.release.outputs.url }}
