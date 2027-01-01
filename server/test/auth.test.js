@@ -54,6 +54,28 @@ test('expired, disabled, password change and delete', async () => {
   srv.close();
 });
 
+test('logging in on a second device signs the first one out', async () => {
+  const { srv, call } = await boot();
+  await call('POST', '/api/users', { username: 'kim', password: 'pass1', days: 10 }, 'adm1n');
+  const a = await call('POST', '/login', { username: 'kim', password: 'pass1', deviceId: 'device-A' });
+  assert.equal(a.json.ok, true);
+  assert.equal((await call('POST', '/check', { username: 'kim', token: a.json.token })).json.ok, true);
+
+  const b = await call('POST', '/login', { username: 'kim', password: 'pass1', deviceId: 'device-B' });
+  assert.equal(b.json.ok, true);
+  assert.notEqual(a.json.token, b.json.token);
+
+  // device A's old token is now dead; device B's new one works
+  const aNow = await call('POST', '/check', { username: 'kim', token: a.json.token });
+  assert.equal(aNow.json.ok, false);
+  assert.match(aNow.json.message, /another device|log in again/i);
+  assert.equal((await call('POST', '/check', { username: 'kim', token: b.json.token })).json.ok, true);
+
+  const u = (await call('GET', '/api/users', null, 'adm1n')).json.users.find((x) => x.username === 'kim');
+  assert.equal(u.last_device, 'device-B');
+  srv.close();
+});
+
 test('failed logins are rate limited, passwords are not returned', async () => {
   const { srv, call } = await boot();
   await call('POST', '/api/users', { username: 'zed', password: 'pass1', days: 5 }, 'adm1n');

@@ -54,7 +54,7 @@ function create({ store, adminToken, trustProxy = false } = {}) {
   const nameOk = (s) => typeof s === 'string' && /^[a-z0-9_.@-]{3,40}$/.test(s);
   const normName = (s) => String(s || '').trim().toLowerCase();
   const view = (u) => ({ username: u.username, expiry: u.expiry ? new Date(u.expiry).toISOString() : null, disabled: !!u.disabled, note: u.note || '',
-    created_at: u.created_at, last_login: u.last_login || null });
+    created_at: u.created_at, last_login: u.last_login || null, last_device: u.last_device || null });
   const expiryFrom = (b, base) => {
     if (b.expiry === null || b.expiry === '') return { value: null };
     if (b.expiry) { const d = new Date(b.expiry); if (isNaN(d)) return { error: 'Bad expiry date' };
@@ -87,16 +87,20 @@ function create({ store, adminToken, trustProxy = false } = {}) {
       const isCheck = p === '/check' || b.action === 'check';
       if (isCheck) {
         const su = u && b.token ? await store.userBySession(sha(String(b.token))) : null;
-        if (!u || !su || su.username !== u.username) return bad('Your session ended. Please log in again.');
+        if (!u || !su || su.username !== u.username) return bad('You were signed out (this account may have signed in on another device). Please log in again.');
         if (u.disabled) return send(res, 200, { ok: false, message: 'This account is disabled. Contact the admin.' });
         return send(res, 200, { ok: true, expiry: u.expiry ? new Date(u.expiry).toISOString() : null, ...(isExpired(u) ? { message: 'Your account has expired.' } : {}) });
       }
       if (!u || typeof b.password !== 'string' || !verifyPassword(b.password, u.pass_hash)) return bad('Wrong username or password');
       if (u.disabled) return send(res, 200, { ok: false, message: 'This account is disabled. Contact the admin.' });
       fails.delete(key);
+      // One device at a time: logging in anywhere drops every other session for this account,
+      // so whichever device was previously signed in gets signed out next time it checks in.
+      await store.dropSessions(u.id);
       const token = crypto.randomBytes(32).toString('hex');
       await store.addSession(sha(token), u.id);
-      await store.updateUser(u.username, { last_login: new Date().toISOString() });
+      const deviceId = typeof b.deviceId === 'string' ? b.deviceId.trim().slice(0, 80) : '';
+      await store.updateUser(u.username, { last_login: new Date().toISOString(), ...(deviceId ? { last_device: deviceId } : {}) });
       return send(res, 200, { ok: true, token, expiry: u.expiry ? new Date(u.expiry).toISOString() : null,
         message: isExpired(u) ? 'Your account has expired.' : 'Welcome' });
     }

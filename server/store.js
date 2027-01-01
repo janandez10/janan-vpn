@@ -54,6 +54,8 @@ class NeonStore {
       created_at timestamptz NOT NULL DEFAULT now(), last_login timestamptz)`);
     await this.q(`CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       created_at timestamptz NOT NULL DEFAULT now())`);
+    // Added later: which device last logged in, so only one device can be signed in at a time (see server.js /login).
+    await this.q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_device text`);
   }
   async getUser(name) { return (await this.q('SELECT * FROM users WHERE username=$1', [name]))[0] || null; }
   async listUsers() { return this.q('SELECT id,username,expiry,disabled,note,created_at,last_login FROM users ORDER BY username'); }
@@ -64,7 +66,7 @@ class NeonStore {
   }
   async updateUser(name, patch) {
     const keys = Object.keys(patch); if (!keys.length) return true;
-    const allowed = ['pass_hash', 'expiry', 'disabled', 'note', 'last_login'];
+    const allowed = ['pass_hash', 'expiry', 'disabled', 'note', 'last_login', 'last_device'];
     const sets = [], vals = [];
     for (const k of keys) { if (!allowed.includes(k)) continue; vals.push(patch[k]); sets.push(`${k}=$${vals.length}`); }
     vals.push(name);
