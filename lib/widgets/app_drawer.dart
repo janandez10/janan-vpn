@@ -11,6 +11,7 @@ import '../state/auth_controller.dart';
 import '../state/settings_controller.dart';
 import '../state/vpn_controller.dart';
 import 'sheets.dart';
+import 'update_flow.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
@@ -50,12 +51,11 @@ class AppDrawer extends StatelessWidget {
         item(Icons.file_download_outlined, 'Import Config', () => showImportSheet(nav.context)),
         item(Icons.download, 'UPDATE', () async {
           await vpn.checkRemote();
-          final url = vpn.updateUrl;
-          if (url == null) {
+          if (!vpn.updateAvailable) {
             messenger.showSnackBar(const SnackBar(content: Text('You are up to date')));
             return;
           }
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+          await runUpdateFlow(nav.context, vpn);
         }),
         item(Icons.send, 'TELEGRAM', () => launchUrl(Uri.parse(settings.telegramUrl), mode: LaunchMode.externalApplication)),
         if (Platform.isAndroid) item(Icons.share, 'Hotspot Share', () => go(const HotspotScreen())),

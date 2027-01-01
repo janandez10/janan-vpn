@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
@@ -27,8 +28,41 @@ Future<void> main() async {
   ));
 }
 
-class JananApp extends StatelessWidget {
+class JananApp extends StatefulWidget {
   const JananApp({super.key});
+
+  @override
+  State<JananApp> createState() => _JananAppState();
+}
+
+class _JananAppState extends State<JananApp> with WidgetsBindingObserver {
+  Timer? _revalidateTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Catches a "kicked" session (signed in elsewhere) while the app stays open, not just at
+    // next launch: re-check periodically and whenever the app comes back to the foreground.
+    _revalidateTimer = Timer.periodic(const Duration(minutes: 5), (_) => _revalidate());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _revalidate();
+  }
+
+  void _revalidate() {
+    if (!mounted) return;
+    context.read<AuthController>().revalidate();
+  }
+
+  @override
+  void dispose() {
+    _revalidateTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

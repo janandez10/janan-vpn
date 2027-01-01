@@ -13,6 +13,9 @@ class VpnChannel {
   Future<void> start(Map<String, dynamic> request) => _call<void>('start', request);
   Future<void> stop() => _call<void>('stop');
   Future<String> hwid() async => (await _call<String>('hwid')) ?? 'UNAVAILABLE';
+  Future<bool> canInstallPackages() async => (await _call<bool>('canInstallPackages')) ?? true;
+  Future<void> requestInstallPermission() => _call<void>('requestInstallPermission');
+  Future<void> installApk(String path) => _call<void>('installApk', {'path': path});
   Future<String?> startShare(int port) => _call<String>('startShare', {'port': port});
   Future<void> stopShare() => _call<void>('stopShare');
   Future<void> openHotspotSettings() => _call<void>('openHotspotSettings');

@@ -9,6 +9,7 @@ import '../widgets/selector_tile.dart';
 import '../widgets/sheets.dart';
 import '../widgets/speed_panel.dart';
 import '../widgets/start_button.dart';
+import '../widgets/update_flow.dart';
 import 'info_screens.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,10 +22,18 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _scaffold = GlobalKey<ScaffoldState>();
 
+  bool _offeredUpdate = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<VpnController>().checkRemote());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final vpn = context.read<VpnController>();
+      await vpn.checkRemote();
+      if (!mounted || _offeredUpdate || !vpn.updateAvailable) return;
+      _offeredUpdate = true; // ask at most once per time the screen is built
+      await runUpdateFlow(context, vpn);
+    });
   }
 
   String _label(VpnStatus s) => switch (s) {

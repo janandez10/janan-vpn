@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets the in-app updater hand a downloaded APK (saved in the app's cache dir) to the
+     system installer via a content:// URI, without needing any storage permission. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="updates" path="." />
+</paths>

@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../services/vpn_channel.dart';
 import 'settings_controller.dart';
 
 /// Username/password login against a server you run.
@@ -16,8 +18,23 @@ class AuthController extends ChangeNotifier {
   AuthController(this.settings);
 
   final SettingsController settings;
+  final VpnChannel _channel = VpnChannel();
   bool busy = false;
   String error = '';
+  String? _deviceId;
+
+  /// A stable per-device code (same one shown under the app's HWID screen), sent with every
+  /// login/check so the server can enforce "one device at a time" (see janan-auth's /login).
+  Future<String> _device() async {
+    if (_deviceId != null) return _deviceId!;
+    try {
+      final raw = await _channel.hwid();
+      _deviceId = sha256.convert(utf8.encode(raw)).toString().substring(0, 16).toUpperCase();
+    } catch (_) {
+      _deviceId = 'UNKNOWN';
+    }
+    return _deviceId!;
+  }
 
   String get url => settings.str('authUrl', SettingsController.defaultAuthUrl).trim();
   bool get required => url.startsWith('http');
@@ -62,7 +79,8 @@ class AuthController extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      final j = await _post({'action': 'login', 'username': user.trim(), 'password': pass, 'app': 'janan-vpn'});
+      final j = await _post(
+          {'action': 'login', 'username': user.trim(), 'password': pass, 'app': 'janan-vpn', 'deviceId': await _device()});
       if (!_ok(j)) {
         error = '${j['message'] ?? 'Wrong username or password'}';
         return false;
@@ -86,7 +104,7 @@ class AuthController extends ChangeNotifier {
   Future<void> revalidate() async {
     if (!required || !loggedIn) return;
     try {
-      final j = await _post({'action': 'check', 'username': username, 'token': _token, 'app': 'janan-vpn'});
+      final j = await _post({'action': 'check', 'username': username, 'token': _token, 'app': 'janan-vpn', 'deviceId': await _device()});
       if (_ok(j)) {
         await _save(username, j);
       } else {

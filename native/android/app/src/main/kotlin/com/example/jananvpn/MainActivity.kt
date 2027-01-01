@@ -4,15 +4,18 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -88,6 +91,34 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
                 }
                 result.success(null)
+            }
+            "canInstallPackages" -> {
+                val can = if (Build.VERSION.SDK_INT >= 26) packageManager.canRequestPackageInstalls() else true
+                result.success(can)
+            }
+            "requestInstallPermission" -> {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                result.success(null)
+            }
+            "installApk" -> {
+                try {
+                    val path = call.argument<String>("path")
+                        ?: return result.error("bad_args", "Missing path", null)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", File(path))
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(intent)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("install_failed", e.message, null)
+                }
             }
             else -> result.notImplemented()
         }

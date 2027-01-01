@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import '../models/models.dart';
 import '../services/link_parser.dart';
 import '../services/vpn_channel.dart';
@@ -37,6 +39,13 @@ class VpnController extends ChangeNotifier {
   String configVersion = '1.0.63';
   String? updateUrl;
   String? updateVersion;
+  int? updateCode;
+  int _currentBuild = 0;
+  bool downloadingUpdate = false;
+  double updateProgress = 0;
+
+  /// True once checkRemote() has found a release newer than the build actually installed.
+  bool get updateAvailable => updateUrl != null && updateCode != null && updateCode! > _currentBuild;
   List<Map<String, String>> notices = [];
   final List<double> downHistory = List<double>.filled(60, 0, growable: true);
   final List<double> upHistory = List<double>.filled(60, 0, growable: true);
@@ -57,6 +66,9 @@ class VpnController extends ChangeNotifier {
     }
     _sub = channel.events.listen(_onEvent, onError: (_) {});
     localIp = await _lookupIp();
+    try {
+      _currentBuild = int.tryParse((await PackageInfo.fromPlatform()).buildNumber) ?? 0;
+    } catch (_) {}
     if (settings.autoConnect) unawaited(start());
   }
 
@@ -421,11 +433,58 @@ class VpnController extends ChangeNotifier {
       final u = j['update'] as Map<String, dynamic>?;
       updateVersion = u?['version'] as String?;
       updateUrl = u?['url'] as String?;
+      final code = u?['code'];
+      updateCode = code is num ? code.toInt() : null;
       notifyListeners();
       return true;
     } catch (e) {
       _log('Remote config failed ($url): $e');
       return false;
+    }
+  }
+
+  /// Downloads the APK from [updateUrl] into the app's own cache dir and hands it to the
+  /// system installer. Android always requires one tap of "Install" from the person — an app
+  /// cannot silently replace itself — so this gets as close to "automatic" as that allows:
+  /// no browser, no manual GitHub visit, just a download and a single confirmation.
+  Future<void> downloadAndInstallUpdate() async {
+    final url = updateUrl;
+    if (url == null || downloadingUpdate) return;
+    downloadingUpdate = true;
+    updateProgress = 0;
+    notifyListeners();
+    if (!await channel.canInstallPackages()) {
+      downloadingUpdate = false;
+      message = 'Allow "Install unknown apps" for Janan VPN, then try Update again.';
+      notifyListeners();
+      await channel.requestInstallPermission();
+      return;
+    }
+    try {
+      final req = http.Request('GET', Uri.parse(url));
+      final resp = await req.send().timeout(const Duration(seconds: 30));
+      if (resp.statusCode != 200) throw Exception('Download failed (${resp.statusCode})');
+      final total = resp.contentLength ?? 0;
+      var received = 0;
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/janan-update.apk');
+      final sink = file.openWrite();
+      await resp.stream.map((chunk) {
+        received += chunk.length;
+        if (total > 0) {
+          updateProgress = received / total;
+          notifyListeners();
+        }
+        return chunk;
+      }).pipe(sink);
+      await sink.close();
+      downloadingUpdate = false;
+      notifyListeners();
+      await channel.installApk(file.path);
+    } catch (e) {
+      downloadingUpdate = false;
+      message = 'Update failed: $e';
+      notifyListeners();
     }
   }
 
