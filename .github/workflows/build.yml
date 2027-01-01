@@ -102,11 +102,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: android-v1.0.${{ github.run_number }}
         run: |
-          mv build/app/outputs/flutter-apk/app-release.apk "janan-vpn-v1.0.${{ github.run_number }}.apk"
-          gh release create "$TAG" "janan-vpn-v1.0.${{ github.run_number }}.apk" \
+          apk="janan-vpn-v1.0.${{ github.run_number }}.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "$apk"
+          gh release create "$TAG" "$apk" \
             --title "Janan VPN 1.0.${{ github.run_number }}" \
             --notes "Automated build from commit ${{ github.sha }}."
-          url=$(gh release view "$TAG" --json assets -q '.assets[0].browser_download_url')
+          # The browser_download_url is fully predictable from the repo, tag and asset
+          # filename, so build it directly instead of querying the API right after
+          # upload: gh release view can briefly lag the upload finishing and return
+          # an empty assets list, which silently skipped the next step before.
+          url="https://github.com/${{ github.repository }}/releases/download/$TAG/$apk"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Point the app's update checker at this release
         if: github.ref == 'refs/heads/main' && steps.release.outputs.url != ''
